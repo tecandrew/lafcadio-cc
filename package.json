@@ -1,0 +1,14 @@
+{
+  "name": "lafcadio-cc",
+  "version": "1.0.0",
+  "description": "Ruff, Pyrefly, Ty, and Oxc post-edit checks for OpenCode",
+  "type": "module",
+  "keywords": ["opencode", "opencode-plugin"],
+  "exports": {
+    ".": "./opencode/index.ts"
+  },
+  "files": ["opencode", "plugins/*/hooks/*.py"],
+  "dependencies": {
+    "@opencode/plugin": "^2.5.0"
+  }
+}

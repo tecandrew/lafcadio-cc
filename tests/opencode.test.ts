@@ -1,11 +1,19 @@
 import { afterEach, beforeEach, expect, mock, test } from "bun:test";
-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import {
+  chmodSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 // OpenCode provides this module at runtime; Plugin.define is the identity function.
 mock.module("@opencode/plugin", () => ({ Plugin: { define: (plugin: unknown) => plugin } }));
-const { append, lafcadio, payload } = await import("../opencode/lib");
+const { all, append, lafcadio, payload, pick } = await import("../opencode/lib");
 
 type Hook = (event: any) => Promise<void>;
 
@@ -43,10 +51,10 @@ afterEach(() => {
   rmSync(root, { recursive: true, force: true });
 });
 
-const setup = async (tool: Parameters<typeof lafcadio>[0]) => {
+const load = async (plugin: any, options?: Record<string, unknown>) => {
   let hook: Hook | undefined;
-  const plugin = lafcadio(tool) as any;
   await plugin.setup({
+    options,
     location: { directory: project },
     tool: {
       hook: async (name: string, callback: Hook) => {
@@ -55,9 +63,44 @@ const setup = async (tool: Parameters<typeof lafcadio>[0]) => {
       },
     },
   });
-  expect(plugin.id).toBe(`lafcadio.${tool}`);
   return hook!;
 };
+
+const setup = async (tool: Parameters<typeof lafcadio>[0]) => {
+  const plugin = lafcadio(tool) as any;
+  expect(plugin.id).toBe(`lafcadio.${tool}`);
+  return load(plugin);
+};
+
+test("options.tools picks a subset in a fixed order", () => {
+  expect(pick(undefined)).toEqual(["ruff", "pyrefly", "ty", "oxc"]);
+  expect(pick({})).toEqual(["ruff", "pyrefly", "ty", "oxc"]);
+  expect(pick({ tools: ["ty", "ruff"] })).toEqual(["ruff", "ty"]);
+  expect(() => pick({ tools: ["mypy"] })).toThrow("options.tools");
+  expect(() => pick({ tools: "ruff" })).toThrow("options.tools");
+});
+
+test("the package plugin runs the selected tools", async () => {
+  writeFileSync(join(project, "a.py"), "x = 1\n");
+  const plugin = all() as any;
+  expect(plugin.id).toBe("lafcadio");
+  const hook = await load(plugin, { tools: ["ruff", "ty"] });
+  process.env.HOOK_FAIL = "ty";
+  const event = {
+    tool: "edit",
+    status: "completed",
+    input: { path: "a.py" },
+    result: { content: "ok" },
+  };
+
+  await hook(event);
+
+  const tools = commands().map((line) => line.split("\t")[1]);
+  expect(tools).toContain("ruff");
+  expect(tools).toContain("ty");
+  expect(tools).not.toContain("pyrefly");
+  expect(event.result.content).toStartWith("ok\n\nTy post-edit hook failed:");
+});
 
 const commands = () => {
   try {
@@ -97,7 +140,12 @@ test("appends diagnostics without dropping tool output", () => {
 test("successful checks leave the tool result alone", async () => {
   writeFileSync(join(project, "a.py"), "x = 1\n");
   const hook = await setup("ty");
-  const event = { tool: "edit", status: "completed", input: { path: "a.py" }, result: { content: "ok" } };
+  const event = {
+    tool: "edit",
+    status: "completed",
+    input: { path: "a.py" },
+    result: { content: "ok" },
+  };
 
   await hook(event);
 
@@ -110,7 +158,12 @@ test("failed checks are reported to the model", async () => {
   writeFileSync(join(project, "a.py"), "x = 1\n");
   process.env.HOOK_FAIL = "ty";
   const hook = await setup("ty");
-  const event = { tool: "write", status: "completed", input: { path: "a.py" }, result: { content: "ok" } };
+  const event = {
+    tool: "write",
+    status: "completed",
+    input: { path: "a.py" },
+    result: { content: "ok" },
+  };
 
   await hook(event);
 
