@@ -59,29 +59,33 @@ the agent.
 
 ### OpenCode
 
-These plugins target OpenCode V2. OpenCode has no Git marketplace command, and
-the plugins share the Python hooks in `plugins/`, so clone the repository and
-point OpenCode at the plugin directories:
-
-```sh
-git clone https://github.com/tecandrew/lafcadio-cc ~/.local/share/lafcadio-cc
-```
-
-Then add the plugins you want to `plugins` in `~/.config/opencode/opencode.json`,
-or in a project's `opencode.json` to enable them for one project. Use absolute
-paths:
+These plugins target OpenCode V2 (2.5 or newer). The repository is one OpenCode
+plugin package that runs all four tools. Add it to `plugins` in
+`~/.config/opencode/opencode.json`, or in a project's `opencode.json` to enable
+it for one project:
 
 ```jsonc
 {
   "$schema": "https://opencode.ai/config.json",
+  "plugins": ["github:tecandrew/lafcadio-cc#main"]
+}
+```
+
+`#main` follows the branch, so OpenCode installs updates itself. To run only
+some of the tools, use the object form with `options.tools`:
+
+```jsonc
+{
   "plugins": [
-    "/Users/you/.local/share/lafcadio-cc/opencode/ruff",
-    "/Users/you/.local/share/lafcadio-cc/opencode/pyrefly",
-    "/Users/you/.local/share/lafcadio-cc/opencode/ty",
-    "/Users/you/.local/share/lafcadio-cc/opencode/oxc"
+    {
+      "package": "github:tecandrew/lafcadio-cc#main",
+      "options": { "tools": ["ruff", "ty"] }
+    }
   ]
 }
 ```
+
+Check it loaded with `opencode plugin list`; it shows up as `lafcadio`.
 
 OpenCode reloads plugins when the config changes. After each `edit`, `write`,
 or `patch`, the plugins run the same hooks as Claude Code and Codex, and any
@@ -116,8 +120,8 @@ codex plugin add pyrefly@lafcadio
 codex plugin add ty@lafcadio
 codex plugin add oxc@lafcadio
 
-# OpenCode: pull the clone; OpenCode reloads plugins on the next config change or /reload
-git -C ~/.local/share/lafcadio-cc pull
+# OpenCode: updates install automatically with #main; to force a check
+opencode plugin update
 ```
 
 Start a new agent session after updating.
@@ -130,4 +134,4 @@ codex plugin remove ruff@lafcadio
 ```
 
 Repeat with `pyrefly`, `ty`, or `oxc` as needed. For OpenCode, remove the
-plugin's entry from `plugins` in `opencode.json`.
+`github:tecandrew/lafcadio-cc` entry from `plugins` in `opencode.json`.
